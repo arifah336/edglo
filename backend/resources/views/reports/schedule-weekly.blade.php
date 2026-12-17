@@ -38,6 +38,8 @@
         .slot strong { color: #1d3440; font-size: 6.5px; line-height: 1.25; }
         .slot span { margin-top: 2px; color: #3e5f6c; font-size: 5.5px; font-weight: bold; }
         .slot small { margin-top: 2px; color: #71858e; font-size: 5px; line-height: 1.25; }
+        .slot .students { margin-top: 3px; padding-top: 3px; border-top: 1px solid rgba(90, 120, 132, .24); overflow-wrap: anywhere; }
+        .slot .students b { display: inline; color: #405d68; }
         .empty { color: #b3bfc4; text-align: center; vertical-align: middle !important; }
         .no-data { padding: 28px !important; color: #778a93; text-align: center; }
         .signature { width: 165px; margin: 14px 0 0 auto; color: #425a65; text-align: center; }
@@ -83,7 +85,7 @@
                                 <strong>{{ $session['program'] }}</strong>
                                 <span>{{ $session['teacher'] }}</span>
                                 <small>{{ $session['room'] }} | {{ $session['studentCount'] }}/{{ $session['capacity'] }} murid</small>
-                                <small>{{ \Illuminate\Support\Str::limit($session['students'], 55) }}</small>
+                                <small class="students"><b>Murid:</b> {{ $session['students'] }}</small>
                             </div>
                         @empty
                             -

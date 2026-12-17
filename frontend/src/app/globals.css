@@ -4210,6 +4210,7 @@ textarea:focus-visible {
 .schedule-timetable-class > span { overflow: hidden; color: #087e9e; font-size: 8px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
 .schedule-timetable-class > strong { overflow: hidden; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .schedule-timetable-class > small { color: #6e848e; font-size: 7px; }
+.schedule-timetable-class > small.schedule-timetable-students { margin-top: 2px; padding-top: 4px; border-top: 1px solid rgba(82, 118, 132, .16); line-height: 1.4; white-space: normal; }
 .schedule-timetable-class.tone-1 { border-color: #c9dcf4; border-left-color: #397fc4; background: #f0f5fc; }
 .schedule-timetable-class.tone-1 > span { color: #326fae; }
 .schedule-timetable-class.tone-2 { border-color: #bfe8d9; border-left-color: #1a9c72; background: #eff9f5; }
@@ -6542,6 +6543,7 @@ html[data-theme='dark'] .schedule-timetable thead th span { background: #17313a;
 html[data-theme='dark'] .schedule-timetable-class { border-color: #31515b; border-left-color: #4db3c8; background: #172a31; color: #dce6e9; }
 html[data-theme='dark'] .schedule-timetable-class > span { color: #71cddd; }
 html[data-theme='dark'] .schedule-timetable-class > small { color: #91a4ac; }
+html[data-theme='dark'] .schedule-timetable-class > small.schedule-timetable-students { border-color: #34454d; }
 html[data-theme='dark'] .schedule-timetable-class.tone-1 { border-color: #314a66; border-left-color: #5b97d3; background: #192838; }
 html[data-theme='dark'] .schedule-timetable-class.tone-2 { border-color: #2d5145; border-left-color: #43b88e; background: #172c25; }
 html[data-theme='dark'] .schedule-timetable-class.tone-3 { border-color: #594820; border-left-color: #d19a2e; background: #2b2518; }

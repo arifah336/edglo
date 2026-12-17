@@ -327,11 +327,18 @@ class EdgloApiTest extends TestCase
     {
         $owner = User::factory()->create(['code' => 'A005', 'role' => 'super_admin']);
         $this->seedAcademicReferences();
-        ClassSession::create([
+        $student = Student::create([
+            'id' => 'S001', 'full_name' => 'Murid Jadwal PDF', 'parent_name' => 'Orang Tua',
+            'address' => 'Batam', 'phone' => '08123', 'program_id' => 'calistung-regular',
+            'sessions_per_week' => 3, 'join_date' => '2026-08-10',
+            'teacher_id' => 'T001', 'status' => 'active',
+        ]);
+        $class = ClassSession::create([
             'id' => 'CL001', 'day' => 'Senin', 'time' => '15:00',
             'teacher_id' => 'T001', 'program_id' => 'calistung-regular',
             'room' => 'Ruang 1', 'capacity' => 8, 'is_active' => true,
         ]);
+        $class->students()->attach($student->id);
 
         $this->actingAs($owner, 'sanctum')
             ->get('/api/v1/reports/download?type=schedule&paper=a4&orientation=landscape&layout=weekly')

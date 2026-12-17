@@ -278,6 +278,7 @@ test('Admin dapat mencetak jadwal semua guru atau satu guru', async ({ page }) =
   await page.getByRole('button', { name: 'Jadwal Belajar', exact: true }).click();
   await page.getByRole('button', { name: 'Tabel Waktu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tabel waktu belajar mingguan', exact: true })).toBeVisible();
+  await expect(page.getByText(/^Murid: /).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Cetak Jadwal', exact: true }).click();
 

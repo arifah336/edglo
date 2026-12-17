@@ -481,12 +481,17 @@ export default function Schedule(props: Props = {}) {
                             {slotSessions.length === 0 ? <span className="schedule-timetable-dash">-</span> : slotSessions.map((session) => {
                               const teacher = teachers.find((item) => item.id === session.teacherId);
                               const program = programs.find((item) => item.id === session.programId);
+                              const studentNames = session.studentIds
+                                .map((studentId) => students.find((student) => student.id === studentId)?.fullName)
+                                .filter(Boolean)
+                                .join(', ');
                               const tone = Math.max(0, programs.findIndex((item) => item.id === session.programId)) % 5;
                               return (
                                 <button type="button" className={`schedule-timetable-class tone-${tone}`} key={session.id} onClick={() => canManage && openEdit(session)} disabled={!canManage}>
                                   <span>{program?.name ?? 'Program'}</span>
                                   <strong>{teacher?.fullName ?? 'Guru belum dipilih'}</strong>
                                   <small>{session.room} | {session.studentIds.length}/{session.capacity} murid</small>
+                                  <small className="schedule-timetable-students">Murid: {studentNames || 'Belum ada murid'}</small>
                                 </button>
                               );
                             })}
