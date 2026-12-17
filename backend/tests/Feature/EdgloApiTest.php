@@ -334,9 +334,23 @@ class EdgloApiTest extends TestCase
         ]);
 
         $this->actingAs($owner, 'sanctum')
-            ->get('/api/v1/reports/download?type=schedule&paper=a4&orientation=landscape')
+            ->get('/api/v1/reports/download?type=schedule&paper=a4&orientation=landscape&layout=weekly')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($owner, 'sanctum')
+            ->get('/api/v1/reports/download?type=schedule&paper=a4&orientation=landscape&teacher_id=T001&layout=list')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertDownload();
+
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/v1/reports/download?type=schedule&teacher_id=T999')
+            ->assertUnprocessable();
+
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/v1/reports/download?type=schedule&layout=unknown')
+            ->assertUnprocessable();
     }
 
     private function seedAcademicReferences(): void

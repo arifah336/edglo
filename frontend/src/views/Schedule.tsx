@@ -29,7 +29,7 @@ type Props = {
   onSessionsChange?: (sessions: ClassSession[]) => void;
   teachers?: Teacher[];
   programs?: Program[];
-  onDownload?: () => Promise<void>;
+  onDownload?: (teacherId?: string, layout?: 'weekly' | 'list') => Promise<void>;
 };
 
 function ScheduleIcon({ children, size = 18 }: { children: ReactNode; size?: number }) {
@@ -95,19 +95,24 @@ export default function Schedule(props: Props = {}) {
   const [teacherFilter, setTeacherFilter] = useState('all');
   const [dayFilter, setDayFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
+  const [viewMode, setViewMode] = useState<'board' | 'timetable' | 'list'>('board');
   const [editor, setEditor] = useState<{ mode: 'add' | 'edit'; sessionId?: string } | null>(null);
   const [form, setForm] = useState<ScheduleForm>(() => createEmptyForm('Senin', teachers, programs, sessions));
   const [formError, setFormError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<ClassSession | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [printTeacherId, setPrintTeacherId] = useState('all');
+  const [printLayout, setPrintLayout] = useState<'weekly' | 'list'>('weekly');
+  const [printOpen, setPrintOpen] = useState(false);
 
   const downloadSchedule = async () => {
     if (!props.onDownload || downloading) return;
     setDownloading(true);
     try {
-      await props.onDownload();
-      notify({ tone: 'success', title: 'File jadwal siap', message: 'PDF jadwal guru berhasil diunduh dan siap dikirim.' });
+      await props.onDownload(printTeacherId === 'all' ? undefined : printTeacherId, printLayout);
+      const teacherName = teachers.find((teacher) => teacher.id === printTeacherId)?.fullName;
+      notify({ tone: 'success', title: 'File jadwal siap', message: `PDF ${printLayout === 'weekly' ? 'tabel mingguan' : 'daftar kelas'} untuk ${teacherName ?? 'semua guru'} berhasil diunduh.` });
+      setPrintOpen(false);
     } catch (error) {
       notify({ tone: 'error', title: 'Jadwal gagal diunduh', message: error instanceof Error ? error.message : 'Terjadi kesalahan saat membuat file.' });
     } finally {
@@ -127,6 +132,10 @@ export default function Schedule(props: Props = {}) {
     }
     return true;
   });
+  const timetableTimes = Array.from(new Set(filteredSessions.map((session) => session.time)))
+    .sort((first, second) => timeToMinutes(first) - timeToMinutes(second));
+  const printTeacher = teachers.find((teacher) => teacher.id === printTeacherId);
+  const printSessionCount = sessions.filter((session) => printTeacherId === 'all' || session.teacherId === printTeacherId).length;
   const eligibleStudents = activeStudents.filter((student) => student.programId === form.programId);
   const usedTeacherCount = new Set(sessions.map((session) => session.teacherId)).size;
   const totalAssignments = sessions.reduce((sum, session) => sum + session.studentIds.length, 0);
@@ -286,7 +295,7 @@ export default function Schedule(props: Props = {}) {
           <p>Kelola jam kelas, guru pengajar, program, ruang, dan murid. Jam kelas aktif otomatis tersedia pada formulir pendaftaran.</p>
         </div>
         <div className="schedule-heading-actions">
-          {props.onDownload && <button type="button" className="btn-secondary" onClick={() => void downloadSchedule()} disabled={downloading}><ScheduleIcon size={17}><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></ScheduleIcon>{downloading ? 'Menyiapkan...' : 'Unduh Jadwal PDF'}</button>}
+          {props.onDownload && <button type="button" className="btn-secondary schedule-print-trigger" onClick={() => setPrintOpen(true)}><ScheduleIcon size={17}><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></ScheduleIcon>Cetak Jadwal</button>}
           {canManage && <button type="button" className="btn-primary schedule-add-main" onClick={() => openAdd()}><ScheduleIcon size={17}><path d="M12 5v14M5 12h14" /></ScheduleIcon>Tambah Kelas</button>}
         </div>
       </div>
@@ -312,14 +321,15 @@ export default function Schedule(props: Props = {}) {
 
       <div className="schedule-viewbar">
         <div className="schedule-view-switch" aria-label="Tampilan jadwal">
-          <button type="button" className={viewMode === 'calendar' ? 'active' : ''} onClick={() => setViewMode('calendar')}>Kalender Mingguan</button>
+          <button type="button" className={viewMode === 'board' ? 'active' : ''} onClick={() => setViewMode('board')}>Papan Kelas</button>
+          <button type="button" className={viewMode === 'timetable' ? 'active' : ''} onClick={() => setViewMode('timetable')}>Tabel Waktu</button>
           <button type="button" className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}>Daftar Kelas</button>
         </div>
-        <p>{viewMode === 'calendar' ? 'Lihat susunan kelas berdasarkan hari.' : 'Kelola semua kelas melalui tabel.'}</p>
+        <p>{viewMode === 'board' ? 'Pantau detail setiap kelas berdasarkan hari.' : viewMode === 'timetable' ? 'Bandingkan jadwal guru dan kelas berdasarkan jam.' : 'Kelola seluruh kelas melalui daftar terstruktur.'}</p>
       </div>
 
       <div className="schedule-toolbar">
-        <label className="schedule-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari kelas, guru, ruang..." /></label>
+        <label className="schedule-search"><ScheduleIcon size={16}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></ScheduleIcon><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari kelas, guru, ruang..." /></label>
         <div className="schedule-filter">
           <label htmlFor="schedule-teacher-filter">Guru</label>
           <select id="schedule-teacher-filter" value={teacherFilter} onChange={(event) => setTeacherFilter(event.target.value)}>
@@ -350,7 +360,7 @@ export default function Schedule(props: Props = {}) {
         <span className="schedule-toolbar-count">{filteredSessions.length} kelas ditampilkan</span>
       </div>
 
-      {viewMode === 'calendar' && <div className={`weekly-board${dayFilter !== 'all' ? ' single-day' : ''}`}>
+      {viewMode === 'board' && <div className={`weekly-board${dayFilter !== 'all' ? ' single-day' : ''}`}>
         {visibleDays.map((day) => {
           const theme = DAY_THEME[day];
           const daySessions = filteredSessions
@@ -439,6 +449,59 @@ export default function Schedule(props: Props = {}) {
         })}
       </div>}
 
+      {viewMode === 'timetable' && (
+        <section className="schedule-timetable-section">
+          <div className="schedule-timetable-head">
+            <div>
+              <span className="panel-kicker">JADWAL TERSTRUKTUR</span>
+              <h3>Tabel waktu belajar mingguan</h3>
+              <p>Baris menunjukkan jam belajar dan kolom menunjukkan hari. Gunakan filter guru untuk melihat jadwal pribadi.</p>
+            </div>
+            <div className="schedule-timetable-legend"><i />Kelas terjadwal <span>{filteredSessions.length} sesi</span></div>
+          </div>
+          <div className="schedule-timetable-shell">
+            {timetableTimes.length === 0 ? (
+              <div className="schedule-timetable-empty">Belum ada kelas yang sesuai dengan filter.</div>
+            ) : (
+              <table className="schedule-timetable">
+                <thead>
+                  <tr>
+                    <th>Jam</th>
+                    {visibleDays.map((day) => <th key={day}><span>{DAY_THEME[day].short}</span>{day}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {timetableTimes.map((time) => (
+                    <tr key={time}>
+                      <th><strong>{time} WIB</strong><small>{formatTime12Hour(time)}</small></th>
+                      {visibleDays.map((day) => {
+                        const slotSessions = filteredSessions.filter((session) => session.day === day && session.time === time);
+                        return (
+                          <td key={`${day}-${time}`}>
+                            {slotSessions.length === 0 ? <span className="schedule-timetable-dash">-</span> : slotSessions.map((session) => {
+                              const teacher = teachers.find((item) => item.id === session.teacherId);
+                              const program = programs.find((item) => item.id === session.programId);
+                              const tone = Math.max(0, programs.findIndex((item) => item.id === session.programId)) % 5;
+                              return (
+                                <button type="button" className={`schedule-timetable-class tone-${tone}`} key={session.id} onClick={() => canManage && openEdit(session)} disabled={!canManage}>
+                                  <span>{program?.name ?? 'Program'}</span>
+                                  <strong>{teacher?.fullName ?? 'Guru belum dipilih'}</strong>
+                                  <small>{session.room} | {session.studentIds.length}/{session.capacity} murid</small>
+                                </button>
+                              );
+                            })}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+      )}
+
       {viewMode === 'list' && <ScheduleTable sessions={filteredSessions.slice().sort((a, b) => ALL_DAYS.indexOf(a.day) - ALL_DAYS.indexOf(b.day) || timeToMinutes(a.time) - timeToMinutes(b.time))} students={students} teachers={activeTeachers} programs={programs} onEdit={openEdit} onDelete={setDeleteTarget} canManage={canManage} />}
 
       <section className="teacher-workload-panel">
@@ -461,6 +524,62 @@ export default function Schedule(props: Props = {}) {
           ))}
         </div>
       </section>
+
+      {props.onDownload && printOpen && (
+        <div className="modal-overlay">
+          <div className="modal-box schedule-print-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-print-title">
+            <div className="schedule-modal-header">
+              <div>
+                <span className="eyebrow">CETAK JADWAL</span>
+                <h2 id="schedule-print-title">Siapkan jadwal untuk guru</h2>
+                <p>Pilih penerima dan bentuk dokumen yang paling nyaman dibaca.</p>
+              </div>
+              <button type="button" onClick={() => setPrintOpen(false)} aria-label="Tutup" disabled={downloading}>
+                <ScheduleIcon size={20}><path d="m6 6 12 12M18 6 6 18" /></ScheduleIcon>
+              </button>
+            </div>
+
+            <div className="schedule-print-form">
+              <label>
+                <span>Jadwal yang dicetak</span>
+                <select aria-label="Pilih guru untuk PDF jadwal" value={printTeacherId} onChange={(event) => setPrintTeacherId(event.target.value)} disabled={downloading}>
+                  <option value="all">Semua guru</option>
+                  {activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+                </select>
+                <small>Pilih satu guru untuk membagikan jadwal pribadi, atau semua guru untuk arsip lembaga.</small>
+              </label>
+
+              <div>
+                <span className="schedule-print-label">Model PDF</span>
+                <div className="schedule-print-layouts" role="radiogroup" aria-label="Model PDF jadwal">
+                  <button type="button" className={printLayout === 'weekly' ? 'active' : ''} aria-pressed={printLayout === 'weekly'} onClick={() => setPrintLayout('weekly')}>
+                    <ScheduleIcon size={20}><path d="M3 5h18v16H3zM3 10h18M8 5v16M13 10v11M18 10v11" /></ScheduleIcon>
+                    <span><strong>Tabel Mingguan</strong><small>Hari dan jam dalam satu grid</small></span>
+                    <i>Disarankan</i>
+                  </button>
+                  <button type="button" className={printLayout === 'list' ? 'active' : ''} aria-pressed={printLayout === 'list'} onClick={() => setPrintLayout('list')}>
+                    <ScheduleIcon size={20}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></ScheduleIcon>
+                    <span><strong>Daftar Kelas</strong><small>Rincian kelas per baris</small></span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="schedule-print-summary">
+                <span className="schedule-print-summary-icon"><ScheduleIcon size={21}><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></ScheduleIcon></span>
+                <div><small>Dokumen siap dibuat</small><strong>{printTeacher?.fullName ?? 'Semua guru'}</strong><span>{printSessionCount} kelas | {printLayout === 'weekly' ? 'Tabel Mingguan' : 'Daftar Kelas'} | PDF A4 lanskap</span></div>
+              </div>
+            </div>
+
+            <div className="schedule-modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setPrintOpen(false)} disabled={downloading}>Batal</button>
+              <button type="button" className="btn-primary" onClick={() => void downloadSchedule()} disabled={downloading}>
+                <ScheduleIcon size={16}><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></ScheduleIcon>
+                {downloading ? 'Menyiapkan PDF...' : 'Unduh PDF'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {canManage && editor && (
         <div className="modal-overlay">

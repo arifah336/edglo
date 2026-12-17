@@ -257,8 +257,9 @@ test('Admin memperoleh form murid lengkap dan modul operasional', async ({ page 
   await expect(page.getByLabel('Biaya buku', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Biaya lainnya', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Potongan promo', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Nominal paket *', { exact: true })).toBeVisible();
-  await expect(page.locator('label').filter({ hasText: 'Ditagih setiap' }).locator('select')).toHaveValue('2');
+  await expect(page.getByText('Harga program per bulan', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Nominal tagihan final *', { exact: true })).toBeVisible();
+  await expect(page.locator('label').filter({ hasText: 'Siklus tagihan' }).locator('select')).toHaveValue('2');
 
   await page.getByRole('button', { name: 'Data Guru', exact: true }).click();
   await expect(page.getByRole('button', { name: '+ Tambah Guru', exact: true })).toHaveCount(0);
@@ -270,6 +271,31 @@ test('Admin memperoleh form murid lengkap dan modul operasional', async ({ page 
   await expect(page.getByRole('button', { name: 'Murid Tidak Hadir', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Jadwal Pengganti', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Slip Gaji Guru', exact: true })).toHaveCount(0);
+});
+
+test('Admin dapat mencetak jadwal semua guru atau satu guru', async ({ page }) => {
+  await login(page, 'admin@edglo.id');
+  await page.getByRole('button', { name: 'Jadwal Belajar', exact: true }).click();
+  await page.getByRole('button', { name: 'Tabel Waktu', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tabel waktu belajar mingguan', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cetak Jadwal', exact: true }).click();
+
+  const teacherSelect = page.getByLabel('Pilih guru untuk PDF jadwal');
+  await expect(teacherSelect).toHaveValue('all');
+  await teacherSelect.selectOption('T001');
+  await expect(page.getByRole('button', { name: /Tabel Mingguan/ })).toHaveAttribute('aria-pressed', 'true');
+
+  const pdfRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname.includes('/backend-api/v1/reports/download')
+      && url.searchParams.get('type') === 'schedule'
+      && url.searchParams.get('teacher_id') === 'T001'
+      && url.searchParams.get('layout') === 'weekly';
+  });
+  await page.getByRole('button', { name: 'Unduh PDF', exact: true }).click();
+  await pdfRequest;
+  await expect(page.getByText(/PDF tabel mingguan untuk .* berhasil diunduh/)).toBeVisible();
 });
 
 test('Super Admin mengelola guru dan slip gaji dalam mode baca untuk operasional Admin', async ({ page }) => {

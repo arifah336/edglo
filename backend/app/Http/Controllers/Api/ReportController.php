@@ -11,6 +11,7 @@ use App\Models\Teacher;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
@@ -47,23 +48,42 @@ class ReportController extends Controller
             'paper' => ['nullable', Rule::in(['a4', 'a5', 'letter', 'legal'])],
             'orientation' => ['nullable', Rule::in(['portrait', 'landscape'])],
             'show_signature' => ['nullable', 'boolean'],
+            'teacher_id' => ['nullable', 'string', 'exists:teachers,id'],
+            'layout' => ['nullable', Rule::in(['weekly', 'list'])],
         ]);
         $month = (int) ($settings['month'] ?? now()->month);
         $year = (int) ($settings['year'] ?? now()->year);
-        $report = $this->reportData($settings['type'], $month, $year);
-        $report['period'] = $settings['type'] === 'finance-monthly'
-            ? sprintf('%02d/%d', $month, $year)
-            : ($settings['type'] === 'finance-yearly' ? (string) $year : 'Seluruh data');
-        $report['showSignature'] = (bool) ($settings['show_signature'] ?? true);
+        $layout = $settings['layout'] ?? 'weekly';
+        $teacher = $settings['type'] === 'schedule' && isset($settings['teacher_id'])
+            ? Teacher::find($settings['teacher_id'])
+            : null;
+        $report = $this->reportData($settings['type'], $month, $year, $teacher?->id);
+        $report['period'] = match ($settings['type']) {
+            'finance-monthly' => sprintf('%02d/%d', $month, $year),
+            'finance-yearly' => (string) $year,
+            'schedule' => $teacher ? 'Guru: '.$teacher->full_name : 'Semua guru',
+            default => 'Seluruh data',
+        };
+        $report['showSignature'] = $settings['type'] === 'schedule'
+            ? false
+            : (bool) ($settings['show_signature'] ?? true);
         $report['generatedBy'] = $request->user()->name;
+        $report['layout'] = $layout;
 
-        $pdf = Pdf::loadView('reports.standard', $report)
+        $view = $settings['type'] === 'schedule' && $layout === 'weekly'
+            ? 'reports.schedule-weekly'
+            : 'reports.standard';
+        $pdf = Pdf::loadView($view, $report)
             ->setPaper($settings['paper'] ?? 'a4', $settings['orientation'] ?? 'portrait');
 
-        return $pdf->download('EdGLO-'.str_replace('-', '-', $settings['type']).'-'.now()->format('Ymd-His').'.pdf');
+        $fileLabel = $settings['type'] === 'schedule'
+            ? 'jadwal-'.($teacher ? Str::slug($teacher->full_name) : 'semua-guru')
+            : $settings['type'];
+
+        return $pdf->download('EdGLO-'.$fileLabel.'-'.now()->format('Ymd-His').'.pdf');
     }
 
-    private function reportData(string $type, int $month, int $year): array
+    private function reportData(string $type, int $month, int $year, ?string $teacherId = null): array
     {
         if ($type === 'students') {
             $rows = Student::with(['program', 'teacher', 'schedules'])->orderBy('full_name')->get()->map(fn ($student) => [
@@ -85,13 +105,14 @@ class ReportController extends Controller
 
         if ($type === 'schedule') {
             $dayOrder = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6];
-            $rows = ClassSession::query()
+            $sessions = ClassSession::query()
                 ->with(['teacher', 'program', 'students'])
                 ->where('is_active', true)
+                ->when($teacherId, fn ($query) => $query->where('teacher_id', $teacherId))
                 ->get()
                 ->sortBy(fn (ClassSession $session) => sprintf('%02d-%s-%s', $dayOrder[$session->day] ?? 9, $session->time, $session->teacher?->full_name))
-                ->values()
-                ->map(fn (ClassSession $session) => [
+                ->values();
+            $rows = $sessions->map(fn (ClassSession $session) => [
                     $session->day,
                     substr($session->time, 0, 5).' WIB',
                     $session->teacher?->full_name ?? '-',
@@ -104,6 +125,18 @@ class ReportController extends Controller
                 'title' => 'Jadwal Mengajar Mingguan',
                 'columns' => ['Hari', 'Jam', 'Guru', 'Program', 'Ruang', 'Murid'],
                 'rows' => $rows,
+                'scheduleDays' => array_keys($dayOrder),
+                'scheduleTimes' => $sessions->pluck('time')->map(fn ($time) => substr($time, 0, 5))->unique()->sort()->values(),
+                'scheduleSessions' => $sessions->map(fn (ClassSession $session) => [
+                    'day' => $session->day,
+                    'time' => substr($session->time, 0, 5),
+                    'teacher' => $session->teacher?->full_name ?? '-',
+                    'program' => $session->program?->name ?? '-',
+                    'room' => $session->room,
+                    'studentCount' => $session->students->count(),
+                    'capacity' => $session->capacity,
+                    'students' => $session->students->pluck('full_name')->join(', ') ?: 'Belum ada murid',
+                ]),
             ];
         }
 

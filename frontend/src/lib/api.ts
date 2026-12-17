@@ -203,7 +203,12 @@ export const api = {
   teacherOverview: (token: string) => resource(request<Resource<TeacherOverview>>('/teacher/overview', token)),
   saveStudentProgress: (token: string, data: Partial<StudentProgressLog>) => resource(request<Resource<StudentProgressLog>>('/teacher/progress', token, { method: 'POST', body: JSON.stringify(data) })),
   deleteStudentProgress: (token: string, id: string) => request<{ message: string }>(`/teacher/progress/${id}`, token, { method: 'DELETE' }),
-  downloadSchedule: (token: string) => downloadFile('/reports/download?type=schedule&paper=a4&orientation=landscape&show_signature=1', token, 'EdGLO-Jadwal-Guru.pdf'),
+  downloadSchedule: (token: string, teacherId?: string, layout: 'weekly' | 'list' = 'weekly') => {
+    const query = new URLSearchParams({ type: 'schedule', paper: 'a4', orientation: 'landscape', show_signature: '0' });
+    if (teacherId) query.set('teacher_id', teacherId);
+    query.set('layout', layout);
+    return downloadFile(`/reports/download?${query.toString()}`, token, teacherId ? `EdGLO-Jadwal-${teacherId}.pdf` : 'EdGLO-Jadwal-Semua-Guru.pdf');
+  },
 
   createStudent: (token: string, data: Partial<Student>) => resource(request<Resource<Student>>('/students', token, { method: 'POST', body: studentFormData(data) })),
   updateStudent: (token: string, id: string, data: Partial<Student>) => resource(request<Resource<Student>>(`/students/${id}`, token, { method: 'POST', body: studentFormData(data, 'PUT') })),
